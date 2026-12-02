@@ -100,6 +100,7 @@ LC_Status lc_array_reserve(
         return LC_OK;
     }
 
+    /* Check allocation size overflow */
     if (min_capacity > SIZE_MAX / array->element_size)
     {
         return LC_ERROR_OVERFLOW;
@@ -112,6 +113,7 @@ LC_Status lc_array_reserve(
         new_capacity = 4;
     }
 
+    /* Grow capacity geometrically */
     while (new_capacity < min_capacity)
     {
 
@@ -124,14 +126,10 @@ LC_Status lc_array_reserve(
         new_capacity *= 2;
     }
 
+    /* Check the final allocation size */
     if (new_capacity > SIZE_MAX / array->element_size)
     {
         new_capacity = min_capacity;
-    }
-
-    if (new_capacity > SIZE_MAX / array->element_size)
-    {
-        return LC_ERROR_OVERFLOW;
     }
 
     size_t new_size = new_capacity * array->element_size;
