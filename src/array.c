@@ -16,6 +16,52 @@ struct LC_Array
     size_t element_size;
 };
 
+/*
+ * Returns:
+ *   0  -> input is external
+ *   1  -> input is fully inside valid array data
+ *  -1  -> invalid or partially overlapping input
+ */
+static int lc_array_classify_input(
+    const LC_Array *array,
+    const void *element)
+{
+    uintptr_t base = (uintptr_t)array->data;
+    uintptr_t input = (uintptr_t)element;
+
+    size_t capacity_bytes =
+        array->capacity * array->element_size;
+
+    size_t used_bytes =
+        array->size * array->element_size;
+
+    if (array->data == NULL)
+        return 0;
+
+    if (input >= base)
+    {
+        uintptr_t offset = input - base;
+
+        if (offset >= capacity_bytes)
+            return 0;
+
+        if (offset > used_bytes)
+            return -1;
+
+        if (array->element_size > used_bytes - offset)
+            return -1;
+
+        return 1;
+    }
+
+    uintptr_t distance = base - input;
+
+    if (distance >= array->element_size)
+        return 0;
+
+    return -1;
+}
+
 /* Lifecycle */
 
 LC_Status lc_array_create(
@@ -149,23 +195,40 @@ LC_Status lc_array_reserve(
 
 /* Element Operations */
 
-LC_Status lc_array_push(
-    LC_Array *array,
-    const void *element)
+LC_Status lc_array_push(LC_Array *array, const void *element)
 {
     if (array == NULL || element == NULL)
-    {
         return LC_ERROR_INVALID_ARGUMENT;
-    }
 
     if (array->size == SIZE_MAX)
-    {
         return LC_ERROR_OVERFLOW;
+
+    int input_type = lc_array_classify_input(array, element);
+
+    if (input_type < 0)
+        return LC_ERROR_INVALID_ARGUMENT;
+
+    void *temp = NULL;
+
+    int needs_growth = (array->size == array->capacity);
+
+    /*
+     * If input is internal and realloc may occur,
+     * preserve the source before growing the array.
+     */
+    if (input_type == 1 && needs_growth)
+    {
+        temp = malloc(array->element_size);
+
+        if (temp == NULL)
+            return LC_ERROR_OUT_OF_MEMORY;
+
+        memcpy(temp, element, array->element_size);
+        element = temp;
     }
 
-    if (array->size == array->capacity)
+    if (needs_growth)
     {
-
         size_t new_capacity;
 
         if (array->capacity == 0)
@@ -176,18 +239,19 @@ LC_Status lc_array_push(
         {
             if (array->capacity > SIZE_MAX / 2)
             {
+                free(temp);
                 return LC_ERROR_OVERFLOW;
             }
 
             new_capacity = array->capacity * 2;
         }
 
-        LC_Status status = lc_array_reserve(
-            array,
-            new_capacity);
+        LC_Status status =
+            lc_array_reserve(array, new_capacity);
 
         if (status != LC_OK)
         {
+            free(temp);
             return status;
         }
     }
@@ -195,12 +259,18 @@ LC_Status lc_array_push(
     unsigned char *destination =
         (unsigned char *)array->data + array->size * array->element_size;
 
-    memcpy(
-        destination,
-        element,
-        array->element_size);
+    if (input_type == 1 && temp == NULL)
+    {
+        memmove(destination, element, array->element_size);
+    }
+    else
+    {
+        memcpy(destination, element, array->element_size);
+    }
 
     array->size++;
+
+    free(temp);
 
     return LC_OK;
 }
