@@ -1,10 +1,10 @@
+#include "../src/array_internal.h"
+#include "libcore/array.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
-
-#include "libcore/array.h"
 
 #define ASSERT(condition)                    \
     do                                       \
@@ -732,6 +732,71 @@ static int test_array_null_queries(void)
     return 1;
 }
 
+static int test_push_internal_alias_without_growth(void)
+{
+    LC_Array *array = NULL;
+
+    int values[] = {10, 20, 30};
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    ASSERT(lc_array_reserve(array, 4) == LC_OK);
+
+    for (size_t i = 0; i < 3; i++)
+        ASSERT(lc_array_push(array, &values[i]) == LC_OK);
+
+    int *second_element =
+        (int *)array->data + 1;
+
+    ASSERT(lc_array_push(array, second_element) == LC_OK);
+
+    int result = 0;
+
+    ASSERT(lc_array_get(array, 3, &result) == LC_OK);
+    ASSERT(result == 20);
+
+    ASSERT(lc_array_size(array) == 4);
+    ASSERT(lc_array_capacity(array) == 4);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_push_internal_alias_with_growth(void)
+{
+    LC_Array *array = NULL;
+
+    int values[] = {10, 20, 30, 40};
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    for (size_t i = 0; i < 4; i++)
+        ASSERT(lc_array_push(array, &values[i]) == LC_OK);
+
+    ASSERT(array->size == array->capacity);
+
+    int *second_element =
+        (int *)array->data + 1;
+
+    ASSERT(lc_array_push(array, second_element) == LC_OK);
+
+    ASSERT(array->size == 5);
+    ASSERT(array->capacity >= 5);
+
+    int expected[] = {10, 20, 30, 40, 20};
+
+    for (size_t i = 0; i < 5; i++)
+    {
+        int result = 0;
+
+        ASSERT(lc_array_get(array, i, &result) == LC_OK);
+        ASSERT(result == expected[i]);
+    }
+
+    lc_array_destroy(array);
+    return 1;
+}
+
 int main(void)
 {
     run_test("push_first_element", test_push_first_element);
@@ -775,6 +840,8 @@ int main(void)
     run_test("create_initializes_output", test_create_initializes_output);
     run_test("reserve_overflow", test_reserve_overflow);
     run_test("array_null_queries", test_array_null_queries);
+    run_test("push_internal_alias_without_growth", test_push_internal_alias_without_growth);
+    run_test("push_internal_alias_with_growth", test_push_internal_alias_with_growth);
 
     return EXIT_SUCCESS;
 }
