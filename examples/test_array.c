@@ -1,9 +1,11 @@
+#include "../src/array_internal.h"
+#include "libcore/array.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "libcore/array.h"
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
 
 #define ASSERT(condition)                    \
     do                                       \

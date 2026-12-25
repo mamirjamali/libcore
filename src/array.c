@@ -1,20 +1,17 @@
 
 #include "libcore/array.h"
+#include "array_internal.h"
 
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* Internal Structure */
+/* Forward declarations */
 
-struct LC_Array
-{
-    void *data;
-
-    size_t size;
-    size_t capacity;
-    size_t element_size;
-};
+static LC_Status lc_array_next_capacity(
+    size_t current_capacity,
+    size_t element_size,
+    size_t *out_capacity);
 
 /*
  * Returns:
@@ -137,55 +134,41 @@ LC_Status lc_array_reserve(
     size_t min_capacity)
 {
     if (array == NULL)
-    {
         return LC_ERROR_INVALID_ARGUMENT;
-    }
 
     if (min_capacity <= array->capacity)
-    {
         return LC_OK;
-    }
 
-    /* Check allocation size overflow */
-    if (min_capacity > SIZE_MAX / array->element_size)
-    {
+    size_t max_capacity =
+        SIZE_MAX / array->element_size;
+
+    if (min_capacity > max_capacity)
         return LC_ERROR_OVERFLOW;
-    }
 
     size_t new_capacity = array->capacity;
 
-    if (new_capacity == 0)
-    {
-        new_capacity = 4;
-    }
-
-    /* Grow capacity geometrically */
     while (new_capacity < min_capacity)
     {
+        size_t next_capacity;
 
-        if (new_capacity > SIZE_MAX / 2)
-        {
-            new_capacity = min_capacity;
-            break;
-        }
+        LC_Status status = lc_array_next_capacity(
+            new_capacity,
+            array->element_size,
+            &next_capacity);
 
-        new_capacity *= 2;
+        if (status != LC_OK)
+            return status;
+
+        new_capacity = next_capacity;
     }
 
-    /* Check the final allocation size */
-    if (new_capacity > SIZE_MAX / array->element_size)
-    {
-        new_capacity = min_capacity;
-    }
-
-    size_t new_size = new_capacity * array->element_size;
+    size_t new_size =
+        new_capacity * array->element_size;
 
     void *temp = realloc(array->data, new_size);
 
     if (temp == NULL)
-    {
         return LC_ERROR_OUT_OF_MEMORY;
-    }
 
     array->data = temp;
     array->capacity = new_capacity;
@@ -243,7 +226,10 @@ LC_Status lc_array_push(LC_Array *array, const void *element)
                 return LC_ERROR_OVERFLOW;
             }
 
-            new_capacity = array->capacity * 2;
+        if (status != LC_OK)
+        {
+            free(temp);
+            return status;
         }
 
         LC_Status status =
@@ -254,6 +240,8 @@ LC_Status lc_array_push(LC_Array *array, const void *element)
             free(temp);
             return status;
         }
+
+        element = temp;
     }
 
     unsigned char *destination =
