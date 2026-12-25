@@ -13,6 +13,52 @@ static LC_Status lc_array_next_capacity(
     size_t element_size,
     size_t *out_capacity);
 
+/*
+ * Returns:
+ *   0  -> input is external
+ *   1  -> input is fully inside valid array data
+ *  -1  -> invalid or partially overlapping input
+ */
+static int lc_array_classify_input(
+    const LC_Array *array,
+    const void *element)
+{
+    uintptr_t base = (uintptr_t)array->data;
+    uintptr_t input = (uintptr_t)element;
+
+    size_t capacity_bytes =
+        array->capacity * array->element_size;
+
+    size_t used_bytes =
+        array->size * array->element_size;
+
+    if (array->data == NULL)
+        return 0;
+
+    if (input >= base)
+    {
+        uintptr_t offset = input - base;
+
+        if (offset >= capacity_bytes)
+            return 0;
+
+        if (offset > used_bytes)
+            return -1;
+
+        if (array->element_size > used_bytes - offset)
+            return -1;
+
+        return 1;
+    }
+
+    uintptr_t distance = base - input;
+
+    if (distance >= array->element_size)
+        return 0;
+
+    return -1;
+}
+
 /* Lifecycle */
 
 LC_Status lc_array_create(
@@ -131,68 +177,54 @@ LC_Status lc_array_reserve(
 }
 
 /* Element Operations */
-static LC_Status lc_array_next_capacity(
-    size_t current_capacity,
-    size_t element_size,
-    size_t *out_capacity)
-{
-    if (element_size == 0 || out_capacity == NULL)
-        return LC_ERROR_INVALID_ARGUMENT;
-
-    size_t max_capacity = SIZE_MAX / element_size;
-
-    if (current_capacity >= max_capacity)
-        return LC_ERROR_OVERFLOW;
-
-    size_t new_capacity;
-
-    if (current_capacity == 0)
-    {
-        new_capacity = max_capacity < 4
-                           ? max_capacity
-                           : 4;
-    }
-    else if (current_capacity > max_capacity / 2)
-    {
-        new_capacity = max_capacity;
-    }
-    else
-    {
-        new_capacity = current_capacity * 2;
-    }
-
-    if (new_capacity <= current_capacity)
-        return LC_ERROR_OVERFLOW;
-
-    *out_capacity = new_capacity;
-
-    return LC_OK;
-}
 
 LC_Status lc_array_push(LC_Array *array, const void *element)
 {
     if (array == NULL || element == NULL)
         return LC_ERROR_INVALID_ARGUMENT;
 
-    int needs_growth = (array->size == array->capacity);
+    if (array->size == SIZE_MAX)
+        return LC_ERROR_OVERFLOW;
+
+    int input_type = lc_array_classify_input(array, element);
+
+    if (input_type < 0)
+        return LC_ERROR_INVALID_ARGUMENT;
 
     void *temp = NULL;
 
-    if (needs_growth)
+    int needs_growth = (array->size == array->capacity);
+
+    /*
+     * If input is internal and realloc may occur,
+     * preserve the source before growing the array.
+     */
+    if (input_type == 1 && needs_growth)
     {
         temp = malloc(array->element_size);
 
         if (temp == NULL)
             return LC_ERROR_OUT_OF_MEMORY;
 
-        memmove(temp, element, array->element_size);
+        memcpy(temp, element, array->element_size);
+        element = temp;
+    }
 
+    if (needs_growth)
+    {
         size_t new_capacity;
 
-        LC_Status status = lc_array_next_capacity(
-            array->capacity,
-            array->element_size,
-            &new_capacity);
+        if (array->capacity == 0)
+        {
+            new_capacity = 4;
+        }
+        else
+        {
+            if (array->capacity > SIZE_MAX / 2)
+            {
+                free(temp);
+                return LC_ERROR_OVERFLOW;
+            }
 
         if (status != LC_OK)
         {
@@ -200,7 +232,8 @@ LC_Status lc_array_push(LC_Array *array, const void *element)
             return status;
         }
 
-        status = lc_array_reserve(array, new_capacity);
+        LC_Status status =
+            lc_array_reserve(array, new_capacity);
 
         if (status != LC_OK)
         {
@@ -214,7 +247,14 @@ LC_Status lc_array_push(LC_Array *array, const void *element)
     unsigned char *destination =
         (unsigned char *)array->data + array->size * array->element_size;
 
-    memmove(destination, element, array->element_size);
+    if (input_type == 1 && temp == NULL)
+    {
+        memmove(destination, element, array->element_size);
+    }
+    else
+    {
+        memcpy(destination, element, array->element_size);
+    }
 
     array->size++;
 
