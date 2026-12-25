@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 
 #include "libcore/array.h"
 
@@ -611,6 +612,126 @@ static int test_pop_preserves_remaining_elements(void)
     return 1;
 }
 
+static int test_clear_array(void)
+{
+    LC_Array *array = NULL;
+    int values[] = {10, 20, 30};
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    for (size_t i = 0; i < 3; i++)
+        ASSERT(lc_array_push(array, &values[i]) == LC_OK);
+
+    size_t old_capacity = lc_array_capacity(array);
+
+    lc_array_clear(array);
+
+    ASSERT(lc_array_size(array) == 0);
+    ASSERT(lc_array_capacity(array) == old_capacity);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_clear_empty_array(void)
+{
+    LC_Array *array = NULL;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    lc_array_clear(array);
+
+    ASSERT(lc_array_size(array) == 0);
+    ASSERT(lc_array_capacity(array) == 0);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_clear_null_array(void)
+{
+    lc_array_clear(NULL);
+    return 1;
+}
+
+static int test_clear_and_reuse(void)
+{
+    LC_Array *array = NULL;
+    int first = 10;
+    int second = 99;
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+    ASSERT(lc_array_push(array, &first) == LC_OK);
+
+    size_t old_capacity = lc_array_capacity(array);
+
+    lc_array_clear(array);
+
+    ASSERT(lc_array_push(array, &second) == LC_OK);
+
+    ASSERT(lc_array_get(array, 0, &result) == LC_OK);
+    ASSERT(result == 99);
+
+    ASSERT(lc_array_size(array) == 1);
+    ASSERT(lc_array_capacity(array) == old_capacity);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_create_zero_element_size(void)
+{
+    LC_Array *array = NULL;
+
+    ASSERT(lc_array_create(&array, 0) == LC_ERROR_INVALID_ARGUMENT);
+    ASSERT(array == NULL);
+
+    return 1;
+}
+
+static int test_create_null_output(void)
+{
+    ASSERT(lc_array_create(NULL, sizeof(int)) == LC_ERROR_INVALID_ARGUMENT);
+    return 1;
+}
+
+static int test_create_initializes_output(void)
+{
+    LC_Array *array = (LC_Array *)1;
+
+    ASSERT(lc_array_create(&array, 0) == LC_ERROR_INVALID_ARGUMENT);
+    ASSERT(array == NULL);
+
+    return 1;
+}
+
+static int test_reserve_overflow(void)
+{
+    LC_Array *array = NULL;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    ASSERT(lc_array_reserve(array, SIZE_MAX) == LC_ERROR_OVERFLOW);
+
+    ASSERT(lc_array_size(array) == 0);
+    ASSERT(lc_array_capacity(array) == 0);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_array_null_queries(void)
+{
+    ASSERT(lc_array_size(NULL) == 0);
+    ASSERT(lc_array_capacity(NULL) == 0);
+
+    lc_array_clear(NULL);
+    lc_array_destroy(NULL);
+
+    return 1;
+}
+
 int main(void)
 {
     run_test("push_first_element", test_push_first_element);
@@ -645,6 +766,15 @@ int main(void)
     run_test("pop_null_array", test_pop_null_array);
     run_test("pop_preserves_capacity", test_pop_preserves_capacity);
     run_test("pop_preserves_remaining_elements", test_pop_preserves_remaining_elements);
+    run_test("clear_array", test_clear_array);
+    run_test("clear_empty_array", test_clear_empty_array);
+    run_test("clear_null_array", test_clear_null_array);
+    run_test("clear_and_reuse", test_clear_and_reuse);
+    run_test("create_zero_element_size", test_create_zero_element_size);
+    run_test("create_null_output", test_create_null_output);
+    run_test("create_initializes_output", test_create_initializes_output);
+    run_test("reserve_overflow", test_reserve_overflow);
+    run_test("array_null_queries", test_array_null_queries);
 
     return EXIT_SUCCESS;
 }
