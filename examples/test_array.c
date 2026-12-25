@@ -258,6 +258,359 @@ static int test_reserve_null_array(void)
     return 1;
 }
 
+static int test_get_first_element(void)
+{
+    LC_Array *array = NULL;
+    int value = 42;
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+    ASSERT(lc_array_push(array, &value) == LC_OK);
+
+    ASSERT(lc_array_get(array, 0, &result) == LC_OK);
+    ASSERT(result == 42);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_get_middle_element(void)
+{
+    LC_Array *array = NULL;
+    int values[] = {10, 20, 30, 40};
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    for (size_t i = 0; i < 4; i++)
+        ASSERT(lc_array_push(array, &values[i]) == LC_OK);
+
+    ASSERT(lc_array_get(array, 2, &result) == LC_OK);
+    ASSERT(result == 30);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_get_last_element(void)
+{
+    LC_Array *array = NULL;
+    int values[] = {10, 20, 30};
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    for (size_t i = 0; i < 3; i++)
+        ASSERT(lc_array_push(array, &values[i]) == LC_OK);
+
+    ASSERT(lc_array_get(array, 2, &result) == LC_OK);
+    ASSERT(result == 30);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_get_out_of_bounds(void)
+{
+    LC_Array *array = NULL;
+    int value = 42;
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+    ASSERT(lc_array_push(array, &value) == LC_OK);
+
+    ASSERT(lc_array_get(array, 1, &result) == LC_ERROR_OUT_OF_BOUNDS);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_get_empty_array(void)
+{
+    LC_Array *array = NULL;
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    ASSERT(lc_array_get(array, 0, &result) == LC_ERROR_OUT_OF_BOUNDS);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_get_null_arguments(void)
+{
+    LC_Array *array = NULL;
+    int result = 0;
+
+    ASSERT(lc_array_get(NULL, 0, &result) == LC_ERROR_INVALID_ARGUMENT);
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    ASSERT(lc_array_get(array, 0, NULL) == LC_ERROR_INVALID_ARGUMENT);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_set_first_element(void)
+{
+    LC_Array *array = NULL;
+    int value = 10;
+    int new_value = 99;
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+    ASSERT(lc_array_push(array, &value) == LC_OK);
+
+    ASSERT(lc_array_set(array, 0, &new_value) == LC_OK);
+    ASSERT(lc_array_get(array, 0, &result) == LC_OK);
+    ASSERT(result == 99);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_set_middle_element(void)
+{
+    LC_Array *array = NULL;
+    int values[] = {10, 20, 30, 40};
+    int new_value = 99;
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    for (size_t i = 0; i < 4; i++)
+        ASSERT(lc_array_push(array, &values[i]) == LC_OK);
+
+    ASSERT(lc_array_set(array, 2, &new_value) == LC_OK);
+    ASSERT(lc_array_get(array, 2, &result) == LC_OK);
+    ASSERT(result == 99);
+
+    ASSERT(lc_array_size(array) == 4);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_set_last_element(void)
+{
+    LC_Array *array = NULL;
+    int values[] = {10, 20, 30};
+    int new_value = 77;
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    for (size_t i = 0; i < 3; i++)
+        ASSERT(lc_array_push(array, &values[i]) == LC_OK);
+
+    ASSERT(lc_array_set(array, 2, &new_value) == LC_OK);
+    ASSERT(lc_array_get(array, 2, &result) == LC_OK);
+    ASSERT(result == 77);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_set_out_of_bounds(void)
+{
+    LC_Array *array = NULL;
+    int value = 10;
+    int new_value = 99;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+    ASSERT(lc_array_push(array, &value) == LC_OK);
+
+    ASSERT(lc_array_set(array, 1, &new_value) == LC_ERROR_OUT_OF_BOUNDS);
+
+    ASSERT(lc_array_size(array) == 1);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_set_empty_array(void)
+{
+    LC_Array *array = NULL;
+    int value = 99;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    ASSERT(lc_array_set(array, 0, &value) == LC_ERROR_OUT_OF_BOUNDS);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_set_null_arguments(void)
+{
+    LC_Array *array = NULL;
+    int value = 99;
+
+    ASSERT(lc_array_set(NULL, 0, &value) == LC_ERROR_INVALID_ARGUMENT);
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    ASSERT(lc_array_set(array, 0, NULL) == LC_ERROR_INVALID_ARGUMENT);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_set_preserves_metadata(void)
+{
+    LC_Array *array = NULL;
+    int values[] = {10, 20, 30};
+    int new_value = 100;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    for (size_t i = 0; i < 3; i++)
+        ASSERT(lc_array_push(array, &values[i]) == LC_OK);
+
+    size_t old_size = lc_array_size(array);
+    size_t old_capacity = lc_array_capacity(array);
+
+    ASSERT(lc_array_set(array, 1, &new_value) == LC_OK);
+
+    ASSERT(lc_array_size(array) == old_size);
+    ASSERT(lc_array_capacity(array) == old_capacity);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_pop_last_element(void)
+{
+    LC_Array *array = NULL;
+    int values[] = {10, 20, 30};
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    for (size_t i = 0; i < 3; i++)
+        ASSERT(lc_array_push(array, &values[i]) == LC_OK);
+
+    ASSERT(lc_array_pop(array, &result) == LC_OK);
+
+    ASSERT(result == 30);
+    ASSERT(lc_array_size(array) == 2);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_pop_multiple_elements(void)
+{
+    LC_Array *array = NULL;
+    int values[] = {10, 20, 30};
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    for (size_t i = 0; i < 3; i++)
+        ASSERT(lc_array_push(array, &values[i]) == LC_OK);
+
+    ASSERT(lc_array_pop(array, &result) == LC_OK);
+    ASSERT(result == 30);
+
+    ASSERT(lc_array_pop(array, &result) == LC_OK);
+    ASSERT(result == 20);
+
+    ASSERT(lc_array_pop(array, &result) == LC_OK);
+    ASSERT(result == 10);
+
+    ASSERT(lc_array_size(array) == 0);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_pop_without_output(void)
+{
+    LC_Array *array = NULL;
+    int value = 42;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+    ASSERT(lc_array_push(array, &value) == LC_OK);
+
+    ASSERT(lc_array_pop(array, NULL) == LC_OK);
+    ASSERT(lc_array_size(array) == 0);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_pop_empty_array(void)
+{
+    LC_Array *array = NULL;
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    ASSERT(lc_array_pop(array, &result) == LC_ERROR_OUT_OF_BOUNDS);
+
+    ASSERT(lc_array_size(array) == 0);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_pop_null_array(void)
+{
+    int result = 0;
+
+    ASSERT(lc_array_pop(NULL, &result) == LC_ERROR_INVALID_ARGUMENT);
+
+    return 1;
+}
+
+static int test_pop_preserves_capacity(void)
+{
+    LC_Array *array = NULL;
+    int values[] = {10, 20, 30};
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    for (size_t i = 0; i < 3; i++)
+        ASSERT(lc_array_push(array, &values[i]) == LC_OK);
+
+    size_t old_capacity = lc_array_capacity(array);
+
+    ASSERT(lc_array_pop(array, &result) == LC_OK);
+
+    ASSERT(lc_array_capacity(array) == old_capacity);
+    ASSERT(lc_array_size(array) == 2);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
+static int test_pop_preserves_remaining_elements(void)
+{
+    LC_Array *array = NULL;
+    int values[] = {10, 20, 30};
+    int result = 0;
+
+    ASSERT(lc_array_create(&array, sizeof(int)) == LC_OK);
+
+    for (size_t i = 0; i < 3; i++)
+        ASSERT(lc_array_push(array, &values[i]) == LC_OK);
+
+    ASSERT(lc_array_pop(array, &result) == LC_OK);
+
+    ASSERT(lc_array_get(array, 0, &result) == LC_OK);
+    ASSERT(result == 10);
+
+    ASSERT(lc_array_get(array, 1, &result) == LC_OK);
+    ASSERT(result == 20);
+
+    lc_array_destroy(array);
+    return 1;
+}
+
 int main(void)
 {
     run_test("push_first_element", test_push_first_element);
@@ -272,5 +625,26 @@ int main(void)
     run_test("reserve_preserves_data", test_reserve_preserves_data);
     run_test("reserve_zero", test_reserve_zero);
     run_test("reserve_null_array", test_reserve_null_array);
+    run_test("get_first_element", test_get_first_element);
+    run_test("get_middle_element", test_get_middle_element);
+    run_test("get_last_element", test_get_last_element);
+    run_test("get_out_of_bounds", test_get_out_of_bounds);
+    run_test("get_empty_array", test_get_empty_array);
+    run_test("get_null_arguments", test_get_null_arguments);
+    run_test("set_first_element", test_set_first_element);
+    run_test("set_middle_element", test_set_middle_element);
+    run_test("set_last_element", test_set_last_element);
+    run_test("set_out_of_bounds", test_set_out_of_bounds);
+    run_test("set_empty_array", test_set_empty_array);
+    run_test("set_null_arguments", test_set_null_arguments);
+    run_test("set_preserves_metadata", test_set_preserves_metadata);
+    run_test("pop_last_element", test_pop_last_element);
+    run_test("pop_multiple_elements", test_pop_multiple_elements);
+    run_test("pop_without_output", test_pop_without_output);
+    run_test("pop_empty_array", test_pop_empty_array);
+    run_test("pop_null_array", test_pop_null_array);
+    run_test("pop_preserves_capacity", test_pop_preserves_capacity);
+    run_test("pop_preserves_remaining_elements", test_pop_preserves_remaining_elements);
+
     return EXIT_SUCCESS;
 }
